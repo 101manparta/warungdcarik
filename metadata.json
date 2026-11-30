@@ -1,0 +1,6 @@
+{
+  "name": "Warung D’carik Soeper",
+  "description": "Website resmi dan dashboard manajemen restoran Warung D’carik Soeper di Sanur Kaja, Denpasar Selatan, Bali.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

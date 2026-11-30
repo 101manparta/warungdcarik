@@ -1,0 +1,315 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check document (read-only)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // =========================================================
+    // Global Hardened Primitives
+    // =========================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'manparta0101@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // =========================================================
+    // Validation Blueprints
+    // =========================================================
+    function isValidAdminDoc(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == docId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserDoc(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == docId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.role in ['ADMIN', 'STAFF']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCategory(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'sortOrder', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'slug', 'description', 'imageUrl', 'sortOrder', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == docId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9\\-]+$')
+        && isValidOptionalString(data, 'description', 300)
+        && isValidOptionalString(data, 'imageUrl', 500)
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItem(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'categoryId', 'price', 'isAvailable', 'isBestSeller', 'isActive', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'slug', 'description', 'categoryId', 'imageUrl', 'price', 'isAvailable', 'isBestSeller', 'isActive', 'needsConfirmation', 'priceConfirmed', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == docId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 140 && data.slug.matches('^[a-z0-9\\-]+$')
+        && isValidOptionalString(data, 'description', 1000)
+        && isValidId(data.categoryId)
+        && isValidOptionalString(data, 'imageUrl', 500)
+        && (data.price is int || data.price is float) && data.price > 0 && data.price <= 100000000
+        && data.isAvailable is bool
+        && data.isBestSeller is bool
+        && data.isActive is bool
+        && (!('needsConfirmation' in data) || data.needsConfirmation is bool)
+        && (!('priceConfirmed' in data) || data.priceConfirmed is bool)
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPromotion(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'menuItemIds', 'discountType', 'discountValue', 'startAt', 'endAt', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'menuItemIds', 'discountType', 'discountValue', 'startAt', 'endAt', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == docId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.menuItemIds is list && data.menuItemIds.size() >= 1 && data.menuItemIds.size() <= 50
+        && data.menuItemIds[0] is string && data.menuItemIds[0].size() <= 128
+        && data.discountType in ['percentage', 'nominal', 'manual']
+        && (data.discountValue is int || data.discountValue is float)
+        && (
+          (data.discountType == 'percentage' && data.discountValue >= 1 && data.discountValue <= 100) ||
+          (data.discountType != 'percentage' && data.discountValue >= 0 && data.discountValue <= 100000000)
+        )
+        && data.startAt is timestamp
+        && data.endAt is timestamp
+        && data.endAt >= data.startAt
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPackage(data, docId) {
+      return data.keys().hasAll(['id', 'name', 'items', 'normalPrice', 'isActive', 'isBestSeller', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'description', 'imageUrl', 'items', 'normalPrice', 'promotionalPrice', 'startAt', 'endAt', 'isActive', 'isBestSeller', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == docId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidOptionalString(data, 'description', 1000)
+        && isValidOptionalString(data, 'imageUrl', 500)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
+        && data.items[0] is map
+        && (data.normalPrice is int || data.normalPrice is float) && data.normalPrice > 0 && data.normalPrice <= 100000000
+        && (!('promotionalPrice' in data) || data.promotionalPrice == null || ((data.promotionalPrice is int || data.promotionalPrice is float) && data.promotionalPrice >= 0 && data.promotionalPrice <= data.normalPrice))
+        && (!('startAt' in data) || data.startAt == null || data.startAt is timestamp)
+        && (!('endAt' in data) || data.endAt == null || data.endAt is timestamp)
+        && data.isActive is bool
+        && data.isBestSeller is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['restaurantName', 'whatsappOrderingEnabled', 'updatedAt'])
+        && data.keys().hasOnly([
+          'restaurantName', 'tagline', 'logoUrl', 'heroImageUrl', 'aboutImageUrl', 'locationImageUrl',
+          'description', 'address', 'mapsUrl', 'mapsEmbedUrl', 'whatsapp', 'whatsappOrderingEnabled',
+          'instagram', 'openingHours', 'footerNote', 'contactEmail', 'updatedAt'
+        ])
+        && data.restaurantName is string && data.restaurantName.size() >= 1 && data.restaurantName.size() <= 120
+        && isValidOptionalString(data, 'tagline', 200)
+        && isValidOptionalString(data, 'logoUrl', 500)
+        && isValidOptionalString(data, 'heroImageUrl', 500)
+        && isValidOptionalString(data, 'aboutImageUrl', 500)
+        && isValidOptionalString(data, 'locationImageUrl', 500)
+        && isValidOptionalString(data, 'description', 2000)
+        && isValidOptionalString(data, 'address', 400)
+        && isValidOptionalString(data, 'mapsUrl', 500)
+        && isValidOptionalString(data, 'mapsEmbedUrl', 800)
+        && isValidOptionalString(data, 'whatsapp', 30)
+        && data.whatsappOrderingEnabled is bool
+        && isValidOptionalString(data, 'instagram', 120)
+        && isValidOptionalString(data, 'openingHours', 200)
+        && isValidOptionalString(data, 'footerNote', 300)
+        && isValidOptionalString(data, 'contactEmail', 254)
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================
+    // Collection Rules
+    // =========================================================
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(uid)
+        && isValidAdminDoc(incoming(), uid)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(uid)
+        && isValidUserDoc(incoming(), uid)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isValidId(uid)
+        && isValidUserDoc(incoming(), uid)
+        && isAdmin()
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (existing().isActive == true || isAdmin());
+      allow list: if resource.data.isActive == true || isBootstrappedAdmin();
+      allow create: if isValidId(categoryId)
+        && isValidCategory(incoming(), categoryId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(categoryId)
+        && isValidCategory(incoming(), categoryId)
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'imageUrl', 'sortOrder', 'isActive', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /menu_items/{itemId} {
+      allow get: if isValidId(itemId) && (existing().isActive == true || isAdmin());
+      allow list: if resource.data.isActive == true || isBootstrappedAdmin();
+      allow create: if isValidId(itemId)
+        && isValidMenuItem(incoming(), itemId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && exists(/databases/$(database)/documents/categories/$(incoming().categoryId));
+      allow update: if isValidId(itemId)
+        && isValidMenuItem(incoming(), itemId)
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/categories/$(incoming().categoryId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'slug', 'description', 'categoryId', 'imageUrl', 'price',
+          'isAvailable', 'isBestSeller', 'isActive', 'needsConfirmation', 'priceConfirmed', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    match /promotions/{promoId} {
+      allow get: if isValidId(promoId) && (existing().isActive == true || isAdmin());
+      allow list: if resource.data.isActive == true || isBootstrappedAdmin();
+      allow create: if isValidId(promoId)
+        && isValidPromotion(incoming(), promoId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(promoId)
+        && isValidPromotion(incoming(), promoId)
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'menuItemIds', 'discountType', 'discountValue', 'startAt', 'endAt', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(promoId) && isAdmin();
+    }
+
+    match /packages/{packageId} {
+      allow get: if isValidId(packageId) && (existing().isActive == true || isAdmin());
+      allow list: if resource.data.isActive == true || isBootstrappedAdmin();
+      allow create: if isValidId(packageId)
+        && isValidPackage(incoming(), packageId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(packageId)
+        && isValidPackage(incoming(), packageId)
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'imageUrl', 'items', 'normalPrice', 'promotionalPrice',
+          'startAt', 'endAt', 'isActive', 'isBestSeller', 'updatedAt'
+        ]);
+      allow delete: if isValidId(packageId) && isAdmin();
+    }
+
+    match /site_settings/{settingId} {
+      allow get: if settingId == 'main';
+      allow list: if isBootstrappedAdmin();
+      allow create: if settingId == 'main'
+        && isValidSiteSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if settingId == 'main'
+        && isValidSiteSettings(incoming())
+        && isAdmin()
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'restaurantName', 'tagline', 'logoUrl', 'heroImageUrl', 'aboutImageUrl', 'locationImageUrl',
+          'description', 'address', 'mapsUrl', 'mapsEmbedUrl', 'whatsapp', 'whatsappOrderingEnabled',
+          'instagram', 'openingHours', 'footerNote', 'contactEmail', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
