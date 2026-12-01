@@ -75,11 +75,6 @@ export const Footer: React.FC = () => {
                   Lokasi & Rute
                 </Link>
               </li>
-              <li>
-                <Link to="/admin" className="hover:text-white transition-colors">
-                  Dashboard Admin
-                </Link>
-              </li>
             </ul>
           </div>
 

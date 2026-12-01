@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Plus, Search, UtensilsCrossed, X } from 'lucide-react';
+import { CategoryPricingCards } from '../components/CategoryPricingCards';
 import { GlassFolderCard } from '../components/GlassFolderCard';
 import { GlassIcon } from '../components/GlassIcons';
 import { MenuCard } from '../components/MenuCard';
@@ -28,8 +29,7 @@ export const MenuPage: React.FC = () => {
   } = useRestaurant();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialSlug = searchParams.get('kategori') || 'all';
-  const [selectedSlug, setSelectedSlug] = useState(initialSlug);
+  const selectedSlug = searchParams.get('kategori') || 'all';
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyPromo, setOnlyPromo] = useState(false);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
@@ -73,13 +73,14 @@ export const MenuPage: React.FC = () => {
   }, [activeMenuItems, selectedCategoryObj, onlyPromo, searchQuery, getMenuPricing]);
 
   const handleSelectCategory = (slug: string) => {
-    setSelectedSlug(slug);
+    const next = new URLSearchParams(searchParams);
     if (slug === 'all') {
-      searchParams.delete('kategori');
+      next.delete('kategori');
     } else {
-      searchParams.set('kategori', slug);
+      next.set('kategori', slug);
     }
-    setSearchParams(searchParams, { replace: true });
+    setSearchParams(next, { replace: false });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const waOrderReady =
@@ -159,17 +160,19 @@ export const MenuPage: React.FC = () => {
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setOnlyPromo((p) => !p)}
-                className={`px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  onlyPromo
-                    ? 'bg-white text-[#080808] border-white'
-                    : 'bg-white/5 text-[#B8B8B8] border-white/15 hover:text-white'
-                }`}
-              >
-                Sedang Promo
-              </button>
+              {!selectedCategoryObj && (
+                <button
+                  type="button"
+                  onClick={() => setOnlyPromo((p) => !p)}
+                  className={`px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    onlyPromo
+                      ? 'bg-white text-[#080808] border-white'
+                      : 'bg-white/5 text-[#B8B8B8] border-white/15 hover:text-white'
+                  }`}
+                >
+                  Sedang Promo
+                </button>
+              )}
             </div>
 
             {selectedSlug === 'all' && !searchQuery && !onlyPromo && (
@@ -188,65 +191,87 @@ export const MenuPage: React.FC = () => {
           </div>
         )}
 
-        {/* Menu Grid */}
-        <section className="py-10">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white">
-              {selectedCategoryObj ? selectedCategoryObj.name : 'Semua Sajian'}
-            </h2>
-            <span className="text-xs font-mono-num text-[#B8B8B8]">
-              {filteredItems.length} menu
-            </span>
-          </div>
+        {/* Menu View: Pricing Theme when a Category Folder is clicked, or All Menu Grid */}
+        {selectedCategoryObj && !isLoading ? (
+          <CategoryPricingCards
+            category={selectedCategoryObj}
+            items={activeMenuItems.filter((item) => {
+              if (item.categoryId !== selectedCategoryObj.id) return false;
+              const q = searchQuery.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                item.name.toLowerCase().includes(q) ||
+                (item.description || '').toLowerCase().includes(q)
+              );
+            })}
+            onBack={() => {
+              setOnlyPromo(false);
+              handleSelectCategory('all');
+            }}
+            onSelectItem={(m) => setSelectedItem(m)}
+            onlyPromo={onlyPromo}
+            onToggleOnlyPromo={setOnlyPromo}
+          />
+        ) : (
+          <section className="py-10">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white">
+                {selectedCategoryObj ? selectedCategoryObj.name : 'Semua Sajian'}
+              </h2>
+              <span className="text-xs font-mono-num text-[#B8B8B8]">
+                {filteredItems.length} menu
+              </span>
+            </div>
 
-          {isLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <div
-                  key={n}
-                  className="h-80 rounded-2xl bg-white/[0.04] border border-white/10 animate-pulse"
-                />
-              ))}
-            </div>
-          ) : filteredItems.length === 0 ? (
-            <div className="liquid-glass-subtle rounded-3xl p-12 text-center">
-              <UtensilsCrossed className="w-9 h-9 text-white/30 mx-auto mb-3" />
-              <h3 className="font-display text-2xl font-semibold text-white">
-                {activeMenuItems.length === 0
-                  ? 'Menu Belum Tersedia'
-                  : 'Menu Tidak Ditemukan'}
-              </h3>
-              <p className="mt-2 text-sm text-[#B8B8B8] max-w-md mx-auto">
-                {activeMenuItems.length === 0
-                  ? 'Daftar menu berdasarkan buku menu asli Warung D’carik Soeper dapat diinput oleh pengelola di Dashboard Admin.'
-                  : 'Coba ubah kata kunci pencarian atau pilih kategori menu lainnya.'}
-              </p>
-              {(selectedSlug !== 'all' || searchQuery || onlyPromo) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleSelectCategory('all');
-                    setSearchQuery('');
-                    setOnlyPromo(false);
-                  }}
-                  className="mt-5 px-4 py-2 rounded-xl bg-white text-[#080808] text-xs font-semibold cursor-pointer"
-                >
-                  Reset Filter
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredItems.map((item) => (
-                <MenuCard
-                  key={item.id}
-                  item={item}
-                  onSelect={(m) => setSelectedItem(m)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+            {isLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <div
+                    key={n}
+                    className="h-80 rounded-2xl bg-white/[0.04] border border-white/10 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : filteredItems.length === 0 ? (
+              <div className="liquid-glass-subtle rounded-3xl p-12 text-center">
+                <UtensilsCrossed className="w-9 h-9 text-white/30 mx-auto mb-3" />
+                <h3 className="font-display text-2xl font-semibold text-white">
+                  {activeMenuItems.length === 0
+                    ? 'Menu Belum Tersedia'
+                    : 'Menu Tidak Ditemukan'}
+                </h3>
+                <p className="mt-2 text-sm text-[#B8B8B8] max-w-md mx-auto">
+                  {activeMenuItems.length === 0
+                    ? 'Daftar menu berdasarkan buku menu asli Warung D’carik Soeper dapat diinput oleh pengelola di Dashboard Admin.'
+                    : 'Coba ubah kata kunci pencarian atau pilih kategori menu lainnya.'}
+                </p>
+                {(selectedSlug !== 'all' || searchQuery || onlyPromo) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectCategory('all');
+                      setSearchQuery('');
+                      setOnlyPromo(false);
+                    }}
+                    className="mt-5 px-4 py-2 rounded-xl bg-white text-[#080808] text-xs font-semibold cursor-pointer"
+                  >
+                    Reset Filter
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredItems.map((item) => (
+                  <MenuCard
+                    key={item.id}
+                    item={item}
+                    onSelect={(m) => setSelectedItem(m)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Active Food Packages Section */}
         {activePackages.length > 0 && (
