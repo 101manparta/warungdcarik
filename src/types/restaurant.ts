@@ -118,3 +118,18 @@ export interface CartEntry {
   quantity: number;
   imageUrl?: string;
 }
+
+export interface TikTokReview {
+  id: string;
+  tiktokUrl: string;
+  videoId?: string;
+  title: string;
+  authorName?: string;
+  thumbnailUrl?: string;
+  caption?: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+

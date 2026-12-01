@@ -25,6 +25,7 @@ import { AdminOverview } from './pages/admin/AdminOverview';
 import { AdminPackages } from './pages/admin/AdminPackages';
 import { AdminPromotions } from './pages/admin/AdminPromotions';
 import { AdminSettings } from './pages/admin/AdminSettings';
+import { AdminTikTokReviews } from './pages/admin/AdminTikTokReviews';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -69,6 +70,7 @@ export default function App() {
                 <Route path="menu" element={<AdminMenuItems />} />
                 <Route path="promotions" element={<AdminPromotions />} />
                 <Route path="packages" element={<AdminPackages />} />
+                <Route path="reviews" element={<AdminTikTokReviews />} />
                 <Route path="settings" element={<AdminSettings />} />
               </Route>
 

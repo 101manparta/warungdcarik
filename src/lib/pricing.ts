@@ -68,6 +68,21 @@ export function isSafeHttpUrl(url?: string | null): boolean {
   }
 }
 
+const TIKTOK_URL_PATTERN = /^https:\/\/(www\.|vm\.|vt\.|m\.)?tiktok\.com\/.+$/;
+
+export function isValidTikTokUrl(url?: string | null): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (trimmed.length < 15 || trimmed.length > 500) return false;
+  return TIKTOK_URL_PATTERN.test(trimmed);
+}
+
+export function extractTikTokVideoId(url?: string | null): string {
+  if (!url) return '';
+  const match = url.match(/\/video\/(\d{5,30})/);
+  return match ? match[1] : '';
+}
+
 export function isPromotionCurrentlyActive(promo: Promotion, nowMs = Date.now()): boolean {
   if (!promo.isActive) return false;
   const startMs = promo.startAt?.toMillis?.() ?? 0;

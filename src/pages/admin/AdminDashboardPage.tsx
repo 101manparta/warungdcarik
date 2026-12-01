@@ -11,6 +11,7 @@ import {
   Percent,
   Settings,
   UtensilsCrossed,
+  Video,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -39,6 +40,7 @@ export const AdminDashboardPage: React.FC = () => {
     { to: '/admin/menu', label: 'Menu Makanan', icon: UtensilsCrossed, end: false },
     { to: '/admin/promotions', label: 'Diskon & Promo', icon: Percent, end: false },
     { to: '/admin/packages', label: 'Paket Makanan', icon: PackageIcon, end: false },
+    { to: '/admin/reviews', label: 'Gallery Review TikTok', icon: Video, end: false },
     { to: '/admin/settings', label: 'Pengaturan Website', icon: Settings, end: false },
   ];
 

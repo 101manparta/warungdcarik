@@ -10,8 +10,15 @@ import {
 } from '../../lib/pricing';
 
 export const AdminOverview: React.FC = () => {
-  const { categories, menuItems, promotions, packages, getMenuPricing, hasSavedSettings } =
-    useRestaurant();
+  const {
+    categories,
+    menuItems,
+    promotions,
+    packages,
+    tiktokReviews,
+    getMenuPricing,
+    hasSavedSettings,
+  } = useRestaurant();
 
   const stats = useMemo(() => {
     const activeMenus = menuItems.filter((m) => m.isActive).length;
@@ -29,10 +36,11 @@ export const AdminOverview: React.FC = () => {
       unavailableMenus,
       menusOnPromo,
       totalPackages: packages.length,
+      totalReviews: tiktokReviews.length,
       expiringPromos,
       needsConfirmCount,
     };
-  }, [categories, menuItems, promotions, packages, getMenuPricing]);
+  }, [categories, menuItems, promotions, packages, tiktokReviews, getMenuPricing]);
 
   const statCards = [
     { label: 'Total Menu', value: stats.totalMenu, icon: 'menu' as const },
@@ -41,6 +49,7 @@ export const AdminOverview: React.FC = () => {
     { label: 'Menu Habis', value: stats.unavailableMenus, icon: 'bell' as const },
     { label: 'Menu Sedang Promo', value: stats.menusOnPromo, icon: 'tag' as const },
     { label: 'Total Paket Makanan', value: stats.totalPackages, icon: 'package' as const },
+    { label: 'Video Review TikTok', value: stats.totalReviews, icon: 'play' as const },
     { label: 'Promo Segera Berakhir', value: stats.expiringPromos.length, icon: 'clock' as const },
   ];
 
@@ -167,6 +176,13 @@ export const AdminOverview: React.FC = () => {
               className="px-4 py-3 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-sm text-white flex items-center justify-between transition-colors"
             >
               <span>Buat Paket Makanan</span>
+              <ArrowRight className="w-4 h-4 text-[#B8B8B8]" />
+            </Link>
+            <Link
+              to="/admin/reviews"
+              className="px-4 py-3 rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-sm text-white flex items-center justify-between transition-colors"
+            >
+              <span>Kelola Gallery Review TikTok</span>
               <ArrowRight className="w-4 h-4 text-[#B8B8B8]" />
             </Link>
             <Link

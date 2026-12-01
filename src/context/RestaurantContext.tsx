@@ -21,6 +21,7 @@ import type {
   MenuItem,
   Promotion,
   SiteSettings,
+  TikTokReview,
 } from '../types/restaurant';
 import { useAuth } from './AuthContext';
 
@@ -55,6 +56,7 @@ interface RestaurantContextValue {
   menuItems: MenuItem[];
   promotions: Promotion[];
   packages: FoodPackage[];
+  tiktokReviews: TikTokReview[];
   isLoading: boolean;
   isUsingInitialMenuBook: boolean;
   syncingMenuBook: boolean;
@@ -84,6 +86,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [rawMenuItems, setRawMenuItems] = useState<MenuItem[]>([]);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [packages, setPackages] = useState<FoodPackage[]>([]);
+  const [tiktokReviews, setTiktokReviews] = useState<TikTokReview[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [connectionOk, setConnectionOk] = useState(true);
   const [syncingMenuBook, setSyncingMenuBook] = useState(false);
@@ -99,7 +102,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   useEffect(() => {
     if (!isAuthReady) return;
 
-    let pendingLoads = 5;
+    let pendingLoads = 6;
     const markDone = () => {
       pendingLoads -= 1;
       if (pendingLoads <= 0) {
@@ -202,12 +205,31 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
     );
 
+    const reviewsQuery = isBootstrappedOwner
+      ? collection(db, 'tiktok_reviews')
+      : query(collection(db, 'tiktok_reviews'), where('isActive', '==', true));
+
+    const unsubReviews = onSnapshot(
+      reviewsQuery,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => d.data() as TikTokReview)
+          .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        setTiktokReviews(list);
+        markDone();
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'tiktok_reviews');
+      }
+    );
+
     return () => {
       unsubSettings();
       unsubCategories();
       unsubMenu();
       unsubPromos();
       unsubPackages();
+      unsubReviews();
     };
   }, [isAuthReady, isBootstrappedOwner]);
 
@@ -381,6 +403,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         menuItems,
         promotions,
         packages,
+        tiktokReviews,
         isLoading,
         isUsingInitialMenuBook,
         syncingMenuBook,

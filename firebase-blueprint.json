@@ -126,6 +126,25 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["restaurantName", "whatsappOrderingEnabled", "updatedAt"]
+    },
+    "TikTokReview": {
+      "title": "TikTokReview",
+      "description": "Customer or creator TikTok review video link displayed in the Menu Gallery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tiktokUrl": { "type": "string", "minLength": 15, "maxLength": 500, "pattern": "^https://(www\\.|vm\\.|vt\\.|m\\.)?tiktok\\.com/.*$" },
+        "videoId": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "thumbnailUrl": { "type": "string", "maxLength": 800 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "sortOrder": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tiktokUrl", "title", "sortOrder", "isActive", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -156,6 +175,10 @@
     "/site_settings/{settingId}": {
       "schema": { "$ref": "#/entities/SiteSettings" },
       "description": "Public restaurant settings document (main)."
+    },
+    "/tiktok_reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/TikTokReview" },
+      "description": "TikTok video reviews managed from the admin dashboard."
     }
   }
 }

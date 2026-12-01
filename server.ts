@@ -280,6 +280,141 @@ async function startServer() {
     }
   });
 
+  const ALLOWED_TIKTOK_HOSTS = new Set([
+    'www.tiktok.com',
+    'tiktok.com',
+    'm.tiktok.com',
+    'vt.tiktok.com',
+    'vm.tiktok.com',
+  ]);
+
+  function parseSafeTikTokUrl(rawUrl: string): URL | null {
+    try {
+      const parsed = new URL(rawUrl.trim());
+      if (parsed.protocol !== 'https:') return null;
+      if (parsed.username || parsed.password || parsed.port) return null;
+      if (!ALLOWED_TIKTOK_HOSTS.has(parsed.hostname.toLowerCase())) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  async function resolveTikTokCanonicalUrl(initialUrl: URL): Promise<URL> {
+    let current = initialUrl;
+    if (current.hostname.toLowerCase() !== 'vt.tiktok.com' && current.hostname.toLowerCase() !== 'vm.tiktok.com') {
+      return current;
+    }
+    for (let hop = 0; hop < 3; hop += 1) {
+      const resp = await fetch(current.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(6000),
+      });
+      if (resp.status >= 300 && resp.status < 400) {
+        const loc = resp.headers.get('location');
+        if (!loc) break;
+        const resolved = parseSafeTikTokUrl(new URL(loc, current).toString());
+        if (!resolved) {
+          throw new Error('Redirect link TikTok mengarah ke domain yang tidak diizinkan.');
+        }
+        current = resolved;
+        if (current.hostname.toLowerCase() === 'www.tiktok.com' || current.hostname.toLowerCase() === 'tiktok.com') {
+          break;
+        }
+      } else {
+        break;
+      }
+    }
+    return current;
+  }
+
+  app.post('/api/tiktok-oembed', express.json({ limit: '16kb' }), async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const user = await verifyFirebaseBearerToken(authHeader);
+      const rawToken = authHeader!.slice('Bearer '.length).trim();
+      const isAdmin = await isAuthorizedAdmin(user, rawToken);
+      if (!isAdmin) {
+        res.status(403).json({ error: 'Akses ditolak. Hanya admin yang dapat mengambil info TikTok.' });
+        return;
+      }
+
+      const rawUrl = typeof req.body?.url === 'string' ? req.body.url : '';
+      const initialParsed = parseSafeTikTokUrl(rawUrl);
+      if (!initialParsed) {
+        res.status(400).json({
+          error: 'Link TikTok tidak valid. Gunakan link https://www.tiktok.com/... atau https://vt.tiktok.com/...',
+        });
+        return;
+      }
+
+      const canonicalParsed = await resolveTikTokCanonicalUrl(initialParsed);
+      const canonicalUrl = `${canonicalParsed.origin}${canonicalParsed.pathname}`;
+      const oembedEndpoint = `https://www.tiktok.com/oembed?url=${encodeURIComponent(canonicalUrl)}`;
+      const oembedResp = await fetch(oembedEndpoint, {
+        signal: AbortSignal.timeout(8000),
+      });
+
+      const directMatch = canonicalUrl.match(/\/video\/(\d{5,30})/);
+      let videoId = directMatch ? directMatch[1] : '';
+
+      if (!oembedResp.ok) {
+        res.status(200).json({
+          canonicalUrl,
+          videoId,
+          title: '',
+          authorName: '',
+          thumbnailUrl: '',
+          partial: true,
+        });
+        return;
+      }
+
+      const data = (await oembedResp.json()) as {
+        title?: unknown;
+        author_name?: unknown;
+        author_unique_id?: unknown;
+        thumbnail_url?: unknown;
+        embed_product_id?: unknown;
+        html?: unknown;
+      };
+
+      if (!videoId && typeof data.embed_product_id === 'string' && /^\d{5,30}$/.test(data.embed_product_id)) {
+        videoId = data.embed_product_id;
+      }
+      if (!videoId && typeof data.html === 'string') {
+        const htmlMatch = data.html.match(/data-video-id="(\d{5,30})"/);
+        if (htmlMatch) videoId = htmlMatch[1];
+      }
+
+      const title = typeof data.title === 'string' ? data.title.replace(/[<>]/g, '').trim().slice(0, 160) : '';
+      const rawAuthor =
+        typeof data.author_unique_id === 'string' && data.author_unique_id.trim()
+          ? `@${data.author_unique_id.trim().replace(/^@/, '')}`
+          : typeof data.author_name === 'string'
+            ? data.author_name.trim()
+            : '';
+      const authorName = rawAuthor.replace(/[<>]/g, '').slice(0, 100);
+      const thumbnailUrl =
+        typeof data.thumbnail_url === 'string' && data.thumbnail_url.startsWith('https://')
+          ? data.thumbnail_url.slice(0, 800)
+          : '';
+
+      res.json({
+        canonicalUrl,
+        videoId,
+        title,
+        authorName,
+        thumbnailUrl,
+        partial: false,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Gagal mengambil metadata video TikTok.';
+      res.status(400).json({ error: message });
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

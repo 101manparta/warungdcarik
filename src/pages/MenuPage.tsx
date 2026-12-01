@@ -6,6 +6,7 @@ import { GlassFolderCard } from '../components/GlassFolderCard';
 import { GlassIcon } from '../components/GlassIcons';
 import { MenuCard } from '../components/MenuCard';
 import { MenuItemModal } from '../components/MenuItemModal';
+import { TikTokReviewGallery } from '../components/TikTokReviewGallery';
 import { useRestaurant } from '../context/RestaurantContext';
 import {
   computePackagePricing,
@@ -21,6 +22,7 @@ export const MenuPage: React.FC = () => {
     categories,
     menuItems,
     packages,
+    tiktokReviews,
     siteSettings,
     isLoading,
     getMenuPricing,
@@ -47,6 +49,11 @@ export const MenuPage: React.FC = () => {
   const activePackages = useMemo(
     () => packages.filter((p) => p.isActive),
     [packages]
+  );
+
+  const activeTikTokReviews = useMemo(
+    () => tiktokReviews.filter((r) => r.isActive),
+    [tiktokReviews]
   );
 
   const selectedCategoryObj = useMemo(
@@ -191,7 +198,7 @@ export const MenuPage: React.FC = () => {
           </div>
         )}
 
-        {/* Menu View: Pricing Theme when a Category Folder is clicked, or All Menu Grid */}
+        {/* Menu View: Pricing Theme when a Category Folder is clicked, Search/Promo results, or Gallery Review TikTok */}
         {selectedCategoryObj && !isLoading ? (
           <CategoryPricingCards
             category={selectedCategoryObj}
@@ -212,11 +219,11 @@ export const MenuPage: React.FC = () => {
             onlyPromo={onlyPromo}
             onToggleOnlyPromo={setOnlyPromo}
           />
-        ) : (
+        ) : searchQuery.trim() || onlyPromo ? (
           <section className="py-10">
             <div className="flex items-center justify-between mb-6">
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white">
-                {selectedCategoryObj ? selectedCategoryObj.name : 'Semua Sajian'}
+                {onlyPromo ? 'Menu Sedang Promo' : 'Hasil Pencarian Menu'}
               </h2>
               <span className="text-xs font-mono-num text-[#B8B8B8]">
                 {filteredItems.length} menu
@@ -236,28 +243,22 @@ export const MenuPage: React.FC = () => {
               <div className="liquid-glass-subtle rounded-3xl p-12 text-center">
                 <UtensilsCrossed className="w-9 h-9 text-white/30 mx-auto mb-3" />
                 <h3 className="font-display text-2xl font-semibold text-white">
-                  {activeMenuItems.length === 0
-                    ? 'Menu Belum Tersedia'
-                    : 'Menu Tidak Ditemukan'}
+                  Menu Tidak Ditemukan
                 </h3>
                 <p className="mt-2 text-sm text-[#B8B8B8] max-w-md mx-auto">
-                  {activeMenuItems.length === 0
-                    ? 'Daftar menu berdasarkan buku menu asli Warung D’carik Soeper dapat diinput oleh pengelola di Dashboard Admin.'
-                    : 'Coba ubah kata kunci pencarian atau pilih kategori menu lainnya.'}
+                  Coba ubah kata kunci pencarian atau pilih folder kategori menu di atas.
                 </p>
-                {(selectedSlug !== 'all' || searchQuery || onlyPromo) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleSelectCategory('all');
-                      setSearchQuery('');
-                      setOnlyPromo(false);
-                    }}
-                    className="mt-5 px-4 py-2 rounded-xl bg-white text-[#080808] text-xs font-semibold cursor-pointer"
-                  >
-                    Reset Filter
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSelectCategory('all');
+                    setSearchQuery('');
+                    setOnlyPromo(false);
+                  }}
+                  className="mt-5 px-4 py-2 rounded-xl bg-white text-[#080808] text-xs font-semibold cursor-pointer"
+                >
+                  Reset Filter
+                </button>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -271,6 +272,8 @@ export const MenuPage: React.FC = () => {
               </div>
             )}
           </section>
+        ) : (
+          <TikTokReviewGallery reviews={activeTikTokReviews} isLoading={isLoading} />
         )}
 
         {/* Active Food Packages Section */}

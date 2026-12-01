@@ -180,6 +180,29 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidTikTokReview(data, docId) {
+      return data.keys().hasAll(['id', 'tiktokUrl', 'title', 'sortOrder', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'tiktokUrl', 'videoId', 'title', 'authorName',
+          'thumbnailUrl', 'caption', 'sortOrder', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == docId
+        && data.tiktokUrl is string
+        && data.tiktokUrl.size() >= 15
+        && data.tiktokUrl.size() <= 500
+        && data.tiktokUrl.matches('^https://(www\\.|vm\\.|vt\\.|m\\.)?tiktok\\.com/.*$')
+        && isValidOptionalString(data, 'videoId', 64)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isValidOptionalString(data, 'authorName', 100)
+        && isValidOptionalString(data, 'thumbnailUrl', 800)
+        && isValidOptionalString(data, 'caption', 500)
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================
     // Collection Rules
     // =========================================================
@@ -310,6 +333,27 @@ service cloud.firestore {
           'instagram', 'openingHours', 'footerNote', 'contactEmail', 'updatedAt'
         ]);
       allow delete: if false;
+    }
+
+    match /tiktok_reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().isActive == true || isAdmin());
+      allow list: if resource.data.isActive == true || isBootstrappedAdmin();
+      allow create: if isValidId(reviewId)
+        && isValidTikTokReview(incoming(), reviewId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(reviewId)
+        && isValidTikTokReview(incoming(), reviewId)
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'tiktokUrl', 'videoId', 'title', 'authorName',
+          'thumbnailUrl', 'caption', 'sortOrder', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reviewId) && isAdmin();
     }
   }
 }
